@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Free LLM Chatbot</title>
+<style>
+:root{color-scheme:dark;--bg:#101014;--panel:#1b1b22;--line:#30303b;--purple:#6c5ce7;--muted:#a7a7bf}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f4f4fb;font:16px/1.5 Arial,sans-serif;min-height:100vh;display:flex;justify-content:center;padding:24px}
+main{width:min(760px,100%)}header{text-align:center;margin-bottom:18px}h1{font-size:26px;margin:4px 0 6px}header p{color:var(--muted);margin:0}
+#chat{height:min(58vh,560px);min-height:300px;overflow:auto;border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:18px;display:flex;flex-direction:column;gap:12px}
+.msg{max-width:85%;padding:12px 15px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere}.user{align-self:flex-end;background:var(--purple)}.bot{align-self:flex-start;background:#292933}.label{font-size:11px;opacity:.75;display:block;margin-bottom:4px}
+form{margin-top:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.controls{display:flex;gap:10px}textarea{flex:1;resize:vertical;min-height:48px;max-height:160px;background:var(--bg);color:white;border:1px solid var(--purple);border-radius:9px;padding:12px;font:inherit}button{background:var(--purple);border:0;color:white;border-radius:9px;padding:0 22px;font-weight:bold;cursor:pointer}button:disabled{opacity:.55;cursor:wait}
+.temp{display:flex;align-items:center;gap:10px;color:var(--muted);margin-top:12px;font-size:14px}input[type=range]{accent-color:var(--purple)}#status{color:var(--muted);font-size:13px;margin-top:10px;min-height:20px}.error{color:#ff7777!important}
+@media(max-width:520px){body{padding:12px}.controls{flex-direction:column}button{height:46px}.msg{max-width:95%}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Free LLM Chatbot</h1><p>Powered by Ollama (local and free)</p></header>
+<section id="chat" aria-live="polite">
+<div class="msg bot"><span class="label">ASSISTANT</span>Hello! I'm ready to help. Send me a message.</div>
+</section>
+<form id="form">
+<div class="controls">
+<textarea id="message" placeholder="Type a message..." required></textarea>
+<button id="send" type="submit">Send</button>
+</div>
+<div class="temp"><label for="temperature">Temperature</label><input id="temperature" type="range" min="0" max="2" step="0.1" value="0.7"><span id="tempValue">0.7</span></div>
+<div id="status"></div>
+</form>
+</main>
+<script>
+const form=document.getElementById('form'), chat=document.getElementById('chat');
+const input=document.getElementById('message'), send=document.getElementById('send');
+const temp=document.getElementById('temperature'), tempValue=document.getElementById('tempValue');
+const statusBox=document.getElementById('status'); const history=[];
+temp.addEventListener('input',()=>tempValue.textContent=Number(temp.value).toFixed(1));
+function addMessage(role,text){const div=document.createElement('div');div.className='msg '+(role==='user'?'user':'bot');const label=document.createElement('span');label.className='label';label.textContent=role==='user'?'YOU':'ASSISTANT';const content=document.createElement('div');content.textContent=text;div.append(label,content);chat.appendChild(div);chat.scrollTop=chat.scrollHeight;return div;}
+form.addEventListener('submit',async e=>{
+ e.preventDefault();const message=input.value.trim();if(!message)return;
+ addMessage('user',message);input.value='';send.disabled=true;statusBox.className='';statusBox.textContent='Thinking...';
+ try{
+  const response=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message,temperature:Number(temp.value),history:history.slice(-10)})});
+  const data=await response.json();if(!response.ok)throw new Error(data.detail||'Request failed');
+  addMessage('assistant',data.reply);history.splice(0,history.length,...(data.history||[]));
+  statusBox.textContent='Model: '+data.model_used;
+ }catch(err){statusBox.className='error';statusBox.textContent='Error: '+err.message;}
+ finally{send.disabled=false;input.focus();}
+});
+input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();form.requestSubmit();}});
+</script>
+</body>
+</html>
